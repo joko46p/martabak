@@ -31,22 +31,7 @@ class MainActivity : Activity() {
         web.settings.javaScriptEnabled = true
         web.settings.domStorageEnabled = true
         web.webChromeClient = WebChromeClient()
-        web.webViewClient = object : WebViewClient() {
-            override fun onPageFinished(view: WebView?, url: String?) {
-                view?.evaluateJavascript("""
-                    (function(){
-                      if(document.getElementById('nativePrinterConnect')) return;
-                      var b=document.createElement('button');
-                      b.id='nativePrinterConnect'; b.className='btn secondary';
-                      b.textContent='Hubungkan Printer Bluetooth';
-                      b.style.marginTop='10px';
-                      b.onclick=function(){ if(window.AndroidPrinter) AndroidPrinter.connectPrinter(); };
-                      var settings=document.getElementById('pengaturan');
-                      if(settings) settings.querySelector('.panel')?.appendChild(b);
-                    })();
-                """.trimIndent(), null)
-            }
-        }
+        web.webViewClient = WebViewClient()
         web.addJavascriptInterface(PrinterBridge(), "AndroidPrinter")
         setContentView(web)
         web.loadUrl("file:///android_asset/index.html")
@@ -87,32 +72,88 @@ class MainActivity : Activity() {
         @JavascriptInterface fun printReceipt(text: String) {
             Thread {
                 try {
-                    val out = output ?: throw IllegalStateException("Hubungkan printer terlebih dahulu")
-                    out.write(byteArrayOf(0x1B, 0x40)) // ESC @ initialize
-                    out.write(byteArrayOf(0x1B, 0x61, 0x00)) // left align
-                    out.write(text.replace("\u00a0", " ").toByteArray(Charsets.UTF_8))
-                    out.write(byteArrayOf(0x0A, 0x0A, 0x0A))
-                    out.flush()
-                    runOnUiThread { Toast.makeText(this@MainActivity, "Perintah cetak dikirim", Toast.LENGTH_SHORT).show() }
+                    val activeSocket = socket
+                    val out = output
+                    if (activeSocket == null || !activeSocket.isConnected || out == null) {
+                        throw IllegalStateException("Printer belum terhubung. Hubungkan ulang printer.")
+                    }
+                    synchronized(this@MainActivity) {
+                        // ESC/POS initialize, left align, default font and code page.
+                        out.write(byteArrayOf(0x1B, 0x40))
+                        out.write(byteArrayOf(0x1B, 0x61, 0x00))
+                        out.write(byteArrayOf(0x1B, 0x4D, 0x00))
+                        out.write(byteArrayOf(0x1B, 0x74, 0x00))
+                        // Keep the receipt within the 58 mm paper width (about 32 columns).
+                        val normalized = text
+                            .replace("\r\n", "\n")
+                            .replace('\r', '\n')
+                            .replace('\u00a0', ' ')
+                            .replace(Regex("[ \\t]+\\n"), "\n")
+                            .trim()
+                        val lines = normalized.split('\n').flatMap { line ->
+                            if (line.isEmpty()) listOf("")
+                            else line.chunked(32)
+                        }
+                        val safeText = lines.joinToString("\n") { line ->
+                            line.map { ch -> if (ch.code in 32..126 || ch == '\n') ch else '?' }.joinToString("")
+                        }
+                        out.write(safeText.toByteArray(Charsets.US_ASCII))
+                        out.write(byteArrayOf(0x0A, 0x0A, 0x0A))
+                        out.flush()
+                    }
+                    runOnUiThread {
+                        Toast.makeText(this@MainActivity, "Nota berhasil dikirim ke printer", Toast.LENGTH_LONG).show()
+                    }
                 } catch (e: Exception) {
-                    runOnUiThread { Toast.makeText(this@MainActivity, "Gagal mencetak: ${e.message}", Toast.LENGTH_LONG).show() }
+                    runOnUiThread {
+                        Toast.makeText(this@MainActivity, "Gagal mencetak: ${e.javaClass.simpleName}: ${e.message}", Toast.LENGTH_LONG).show()
+                    }
                 }
             }.start()
+        }
+
+        @JavascriptInterface fun testPrint() {
+            printReceipt(
+                "MARTABAK BANGKA\\nBANYUANYAR 94\\nTES PRINTER BLUETOOTH\\nKertas thermal 58 mm\\n\\nJika tulisan ini tercetak, koneksi ESC/POS berhasil."
+            )
         }
     }
 
     private fun connect(device: BluetoothDevice) {
         Thread {
             try {
-                socket?.close()
-                val s = device.createRfcommSocketToServiceRecord(spp)
+                try { socket?.close() } catch (_: Exception) {}
+                output = null
+                socket = null
                 adapter?.cancelDiscovery()
-                s.connect()
-                socket = s
-                output = s.outputStream
-                runOnUiThread { Toast.makeText(this, "Terhubung ke ${device.name}", Toast.LENGTH_LONG).show() }
+
+                var connectedSocket: BluetoothSocket? = null
+                var secureError: Exception? = null
+
+                // First try the standard secure SPP connection.
+                try {
+                    val secure = device.createRfcommSocketToServiceRecord(spp)
+                    secure.connect()
+                    connectedSocket = secure
+                } catch (e: Exception) {
+                    secureError = e
+                    try { socket?.close() } catch (_: Exception) {}
+                    // Some small ESC/POS printers expose SPP without secure pairing.
+                    val insecure = device.createInsecureRfcommSocketToServiceRecord(spp)
+                    insecure.connect()
+                    connectedSocket = insecure
+                }
+
+                socket = connectedSocket
+                output = connectedSocket?.outputStream
+                runOnUiThread {
+                    Toast.makeText(this, "Terhubung ke ${device.name}. Silakan lakukan tes cetak.", Toast.LENGTH_LONG).show()
+                }
             } catch (e: Exception) {
-                runOnUiThread { Toast.makeText(this, "Koneksi gagal: ${e.message}", Toast.LENGTH_LONG).show() }
+                runOnUiThread {
+                    val detail = e.message ?: e.javaClass.simpleName
+                    Toast.makeText(this, "Koneksi printer gagal: $detail", Toast.LENGTH_LONG).show()
+                }
             }
         }.start()
     }

@@ -129,7 +129,15 @@ body{background:#f5f6f8;color:var(--ink);font-size:14px}
   <div class="field"><label>Catatan pada struk</label><input id="settingFooter" placeholder="Terima kasih telah membeli"></div>
   <button class="btn" onclick="saveSettings()">Simpan Pengaturan</button>
   <hr style="border:0;border-top:1px solid var(--line);margin:20px 0">
-  <h3>Pengaturan Cetak Nota</h3><p class="muted">Format nota dioptimalkan untuk printer thermal 58 mm. Saat dialog cetak terbuka, pilih printer Bluetooth yang sudah dipasangkan dan ukuran kertas 58 mm/58×tinggi otomatis jika tersedia.</p><hr style="border:0;border-top:1px solid var(--line);margin:20px 0"><h3>Cadangkan Data</h3><p class="muted">Simpan salinan produk dan transaksi agar data aman jika perangkat berganti.</p>
+  <h3>Pengaturan Cetak Nota</h3><p class="muted">Format nota dioptimalkan untuk printer thermal 58 mm. Saat dialog cetak terbuka, pilih printer Bluetooth yang sudah dipasangkan dan ukuran kertas 58 mm/58×tinggi otomatis jika tersedia.</p><hr style="border:0;border-top:1px solid var(--line);margin:20px 0"><h3>Printer Bluetooth</h3>
+  <p class="muted">Hubungkan printer thermal ESC/POS 58 mm yang sudah dipasangkan melalui pengaturan Bluetooth Android.</p>
+  <div class="actions">
+    <button class="btn secondary" type="button" onclick="nativeConnectPrinter()">Hubungkan Printer Bluetooth</button>
+    <button class="btn ghost" type="button" onclick="nativeTestPrint()">Tes Cetak 58 mm</button>
+  </div>
+  <p id="printerStatus" class="muted" style="font-size:13px;margin-top:8px">Status printer: belum terhubung</p>
+  <hr style="border:0;border-top:1px solid var(--line);margin:20px 0">
+  <h3>Cadangkan Data</h3><p class="muted">Simpan salinan produk dan transaksi agar data aman jika perangkat berganti.</p>
   <div class="actions"><button class="btn secondary" onclick="backupData()">Unduh Backup JSON</button><button class="btn ghost" onclick="document.getElementById('restoreFile').click()">Pulihkan Backup</button><input id="restoreFile" type="file" accept=".json,application/json" hidden onchange="restoreData(event)"></div>
   <p style="font-size:12px;color:var(--muted);margin-top:12px">Data tersimpan di browser/perangkat ini. Jangan hapus data situs sebelum membuat backup.</p>
  </div>
@@ -184,7 +192,10 @@ function showReceipt(t){let s=data.settings;document.getElementById('receiptPrin
 function printReceipt(){
  const receipt=document.getElementById('receiptPrint');
  if(window.AndroidPrinter && typeof window.AndroidPrinter.printReceipt==='function'){
-   window.AndroidPrinter.printReceipt(receipt.innerText || receipt.textContent || '');
+   // receiptPrint is hidden outside print media; textContent still reads its contents.
+   const receiptText = receipt ? (receipt.textContent || '') : '';
+   if(!receiptText.trim()){ toast('Isi nota tidak ditemukan. Selesaikan transaksi lalu coba cetak ulang.'); return; }
+   window.AndroidPrinter.printReceipt(receiptText);
  } else { window.print(); }
 }
 function applySettings(){document.getElementById('storeTitle').textContent=data.settings.name;document.getElementById('settingName').value=data.settings.name;document.getElementById('settingAddress').value=data.settings.address||'';document.getElementById('settingPhone').value=data.settings.phone||'';document.getElementById('settingFooter').value=data.settings.footer||''}
@@ -204,6 +215,21 @@ function exportCSV(){let ts=filteredTransactions();let rows=[['No Transaksi','Ta
 function download(content,name,type){let blob=new Blob([content],{type}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();URL.revokeObjectURL(a.href)}
 function backupData(){download(JSON.stringify(data,null,2),'backup-martabak-banyuanyar94-'+today()+'.json','application/json')}
 function restoreData(e){let f=e.target.files[0];if(!f)return;let r=new FileReader();r.onload=()=>{try{let d=JSON.parse(r.result);if(!d.products||!d.transactions)throw Error();if(confirm('Pulihkan backup? Data saat ini akan diganti.')){data=d;persist();applySettings();renderProducts();renderProductTable();renderReports();toast('Backup berhasil dipulihkan.')}}catch(err){toast('File backup tidak valid.')}};r.readAsText(f);e.target.value=''}
+function nativeConnectPrinter(){
+  if(window.AndroidPrinter && typeof AndroidPrinter.connectPrinter==='function'){
+    document.getElementById('printerStatus').textContent='Status printer: memilih perangkat...';
+    AndroidPrinter.connectPrinter();
+  } else {
+    toast('Fitur Bluetooth hanya tersedia pada aplikasi Android APK.');
+  }
+}
+function nativeTestPrint(){
+  if(window.AndroidPrinter && typeof AndroidPrinter.testPrint==='function'){
+    AndroidPrinter.testPrint();
+  } else {
+    toast('Tes cetak Bluetooth hanya tersedia pada aplikasi Android APK.');
+  }
+}
 if('serviceWorker'in navigator && location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 bootstrap();
 </script>
