@@ -38,10 +38,27 @@ class MainActivity : Activity() {
         requestBtPermission()
     }
 
+    private fun hasBluetoothPermissions(): Boolean {
+        return if (Build.VERSION.SDK_INT >= 31) {
+            checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED &&
+            checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED
+        } else {
+            checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        }
+    }
+
     private fun requestBtPermission() {
-        if (Build.VERSION.SDK_INT >= 31 &&
-            checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
-            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.BLUETOOTH_CONNECT), 100)
+        if (Build.VERSION.SDK_INT >= 31) {
+            val missing = arrayOf(
+                Manifest.permission.BLUETOOTH_CONNECT,
+                Manifest.permission.BLUETOOTH_SCAN
+            ).filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+            if (missing.isNotEmpty()) {
+                ActivityCompat.requestPermissions(this, missing.toTypedArray(), 100)
+            }
+        } else if (Build.VERSION.SDK_INT >= 23 &&
+            checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.ACCESS_FINE_LOCATION), 100)
         }
     }
 
@@ -49,10 +66,9 @@ class MainActivity : Activity() {
         @JavascriptInterface fun connectPrinter() {
             runOnUiThread {
                 try {
-                    if (Build.VERSION.SDK_INT >= 31 &&
-                        checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
+                    if (!hasBluetoothPermissions()) {
                         requestBtPermission()
-                        Toast.makeText(this@MainActivity, "Izinkan akses perangkat Bluetooth lalu coba lagi", Toast.LENGTH_LONG).show()
+                        Toast.makeText(this@MainActivity, "Izinkan Perangkat di sekitar dan Bluetooth Scan, lalu tekan Hubungkan Printer lagi.", Toast.LENGTH_LONG).show()
                         return@runOnUiThread
                     }
                     val bonded = adapter?.bondedDevices?.toList().orEmpty()
