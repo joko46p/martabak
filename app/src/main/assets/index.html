@@ -188,14 +188,51 @@ function checkout(){if(!cart.length)return toast('Pilih produk terlebih dahulu.'
 function confirmQRIS(){let trx=window.pendingQRISTransaction;if(!trx)return;window.pendingQRISTransaction=null;commitTransaction(trx)}
 function cancelQRIS(){window.pendingQRISTransaction=null;closePayment()}
 function closePayment(){document.getElementById('paymentModal').classList.remove('show')}
-function showReceipt(t){let s=data.settings;document.getElementById('receiptPrint').innerHTML=`<div style="width:54mm;max-width:100%;margin:0 auto;font:11px/1.35 monospace;color:#000;text-align:center;overflow-wrap:anywhere"><h2 style="font-size:13px;margin:2px 0">${esc(s.name)}</h2><div>${esc(s.address)}</div><div>${esc(s.phone)}</div><hr>${new Date(t.date).toLocaleString('id-ID')}<br>${t.id}<br>${t.customer?'Pelanggan: '+esc(t.customer):''}<hr><div style="text-align:left">${t.items.map(x=>`<div>${esc(x.name)}<br>${x.qty} x ${rupiah(x.price)} <span style="float:right">${rupiah(x.price*x.qty)}</span></div>`).join('<br>')}</div><hr><div style="text-align:left">Subtotal <span style="float:right">${rupiah(t.subtotal)}</span><br>Diskon <span style="float:right">${rupiah(t.discount)}</span><br><b>Total <span style="float:right">${rupiah(t.total)}</span></b><br>Bayar <span style="float:right">${rupiah(t.paid)}</span><br>Kembali <span style="float:right">${rupiah(t.change)}</span><br>Metode <span style="float:right">${esc(t.method)}</span></div><hr>${esc(s.footer)}</div>`}
+let currentReceiptData=null;
+function receiptLine(left,right,width=32){
+  left=String(left??''); right=String(right??'');
+  if(left.length+right.length>width) left=left.slice(0,Math.max(0,width-right.length-1))+' ';
+  return left+' '.repeat(Math.max(1,width-left.length-right.length))+right;
+}
+function shortMenuName(name,max=20){
+  name=String(name||'');
+  return name.length>max ? name.slice(0,max-2)+'..' : name;
+}
+function makeThermalReceipt(t){
+  const s=data.settings, W=32, lines=[];
+  const center=v=>{v=String(v||'').slice(0,W);return ' '.repeat(Math.max(0,Math.floor((W-v.length)/2)))+v;};
+  const rule='--------------------------------';
+  // Header toko rata tengah, maksimal 32 kolom pada kertas thermal 58 mm.
+  lines.push(center(String(s.name || 'MARTABAK BANGKA BANYUANYAR 94').toUpperCase()));
+  if(s.address) lines.push(center(String(s.address)));
+  if(s.phone) lines.push(center(String(s.phone)));
+  lines.push(rule);
+  lines.push('No: '+t.id);
+  lines.push(new Date(t.date).toLocaleString('id-ID'));
+  if(t.customer) lines.push('Pelanggan: '+String(t.customer).slice(0,20));
+  lines.push(rule);
+  t.items.forEach(x=>{
+    lines.push(shortMenuName(x.name,22));
+    lines.push(receiptLine(`${x.qty} x ${Number(x.price).toLocaleString('id-ID')}`,Number(x.price*x.qty).toLocaleString('id-ID'),W));
+  });
+  lines.push(rule);
+  lines.push(receiptLine('Subtotal',Number(t.subtotal).toLocaleString('id-ID'),W));
+  if(t.discount>0) lines.push(receiptLine('Diskon',Number(t.discount).toLocaleString('id-ID'),W));
+  lines.push(receiptLine('TOTAL',Number(t.total).toLocaleString('id-ID'),W));
+  lines.push(receiptLine('Bayar',Number(t.paid).toLocaleString('id-ID'),W));
+  lines.push(receiptLine('Kembali',Number(t.change).toLocaleString('id-ID'),W));
+  lines.push('Metode: '+t.method);
+  lines.push(rule);
+  if(s.footer) lines.push(center(s.footer));
+  lines.push('');
+  return lines.join('\n');
+}
+function showReceipt(t){currentReceiptData=t;let s=data.settings;document.getElementById('receiptPrint').innerHTML=`<div style="width:54mm;max-width:100%;margin:0 auto;font:11px/1.35 monospace;color:#000;text-align:center;overflow-wrap:anywhere"><h2 style="font-size:13px;margin:2px 0">${esc(s.name)}</h2><div>${esc(s.address)}</div><div>${esc(s.phone)}</div><hr>${new Date(t.date).toLocaleString('id-ID')}<br>${t.id}<br>${t.customer?'Pelanggan: '+esc(t.customer):''}<hr><div style="text-align:left">${t.items.map(x=>`<div>${esc(x.name)}<br>${x.qty} x ${rupiah(x.price)} <span style="float:right">${rupiah(x.price*x.qty)}</span></div>`).join('<br>')}</div><hr><div style="text-align:left">Subtotal <span style="float:right">${rupiah(t.subtotal)}</span><br>Diskon <span style="float:right">${rupiah(t.discount)}</span><br><b>Total <span style="float:right">${rupiah(t.total)}</span></b><br>Bayar <span style="float:right">${rupiah(t.paid)}</span><br>Kembali <span style="float:right">${rupiah(t.change)}</span><br>Metode <span style="float:right">${esc(t.method)}</span></div><hr>${esc(s.footer)}</div>`}
 function printReceipt(){
  const receipt=document.getElementById('receiptPrint');
  if(window.AndroidPrinter && typeof window.AndroidPrinter.printReceipt==='function'){
-   // receiptPrint is hidden outside print media; textContent still reads its contents.
-   const receiptText = receipt ? (receipt.textContent || '') : '';
-   if(!receiptText.trim()){ toast('Isi nota tidak ditemukan. Selesaikan transaksi lalu coba cetak ulang.'); return; }
-   window.AndroidPrinter.printReceipt(receiptText);
+   if(!currentReceiptData){ toast('Data nota tidak ditemukan. Buka transaksi dari riwayat lalu coba lagi.'); return; }
+   window.AndroidPrinter.printReceipt(makeThermalReceipt(currentReceiptData));
  } else { window.print(); }
 }
 function applySettings(){document.getElementById('storeTitle').textContent=data.settings.name;document.getElementById('settingName').value=data.settings.name;document.getElementById('settingAddress').value=data.settings.address||'';document.getElementById('settingPhone').value=data.settings.phone||'';document.getElementById('settingFooter').value=data.settings.footer||''}
