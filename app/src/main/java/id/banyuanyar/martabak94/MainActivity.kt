@@ -63,6 +63,10 @@ class MainActivity : Activity() {
     }
 
     inner class PrinterBridge {
+        @JavascriptInterface fun isPrinterConnected(): Boolean {
+            return socket?.isConnected == true && output != null
+        }
+
         @JavascriptInterface fun connectPrinter() {
             runOnUiThread {
                 try {
