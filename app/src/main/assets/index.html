@@ -277,7 +277,24 @@ function deleteProduct(id){if(!confirm('Hapus produk ini?'))return;data.products
 function filteredTransactions(){let a=document.getElementById('dateFrom').value,b=document.getElementById('dateTo').value;return data.transactions.filter(t=>{let d=t.date.slice(0,10);return(!a||d>=a)&&(!b||d<=b)})}
 function renderReports(){if(!document.getElementById('dateFrom'))return;let ts=filteredTransactions(),rev=ts.reduce((a,t)=>a+t.total,0),qty=ts.reduce((a,t)=>a+t.items.reduce((b,x)=>b+x.qty,0),0),costKnown=ts.every(t=>t.items.every(x=>Number(x.cost)>0)),profit=ts.reduce((a,t)=>a+t.items.reduce((b,x)=>b+(x.price-x.cost)*x.qty,0)-t.discount,0);document.getElementById('rRevenue').textContent=rupiah(rev);document.getElementById('rCount').textContent=ts.length;document.getElementById('rQty').textContent=qty;document.getElementById('rProfit').textContent=costKnown?rupiah(profit):'Isi modal produk';document.getElementById('transactionRows').innerHTML=ts.length?ts.map(t=>`<tr><td>${t.id}</td><td>${new Date(t.date).toLocaleString('id-ID')}</td><td>${esc(t.customer||'-')}</td><td>${esc(t.method)}</td><td>${rupiah(t.total)}</td><td><button class="btn secondary small" onclick="viewTransaction('${t.id}')">Struk</button></td></tr>`).join(''):'<tr><td colspan="6" class="empty">Belum ada transaksi pada rentang tanggal ini.</td></tr>';let map={};ts.forEach(t=>t.items.forEach(x=>{if(!map[x.name])map[x.name]={qty:0,revenue:0};map[x.name].qty+=x.qty;map[x.name].revenue+=x.price*x.qty}));let best=Object.entries(map).sort((a,b)=>b[1].qty-a[1].qty);document.getElementById('bestRows').innerHTML=best.length?best.map(([n,v])=>`<tr><td>${esc(n)}</td><td>${v.qty}</td><td>${rupiah(v.revenue)}</td></tr>`).join(''):'<tr><td colspan="3" class="empty">Belum ada data.</td></tr>'}
 function viewTransaction(id){let t=data.transactions.find(x=>x.id===id);if(!t)return;showReceipt(t);document.getElementById('paymentContent').innerHTML=`<h3>Detail Transaksi</h3><p>${t.id}</p><p>Total: <b>${rupiah(t.total)}</b></p><div class="actions"><button class="btn" onclick="printReceipt()">Cetak Struk</button><button class="btn ghost" onclick="closePayment()">Tutup</button></div>`;document.getElementById('paymentModal').classList.add('show')}
-function exportCSV(){let ts=filteredTransactions();let rows=[['No Transaksi','Tanggal','Pelanggan','Metode','Produk','Qty','Harga','Subtotal Item','Total Transaksi']];ts.forEach(t=>t.items.forEach(x=>rows.push([t.id,new Date(t.date).toLocaleString('id-ID'),t.customer,t.method,x.name,x.qty,x.price,x.qty*x.price,t.total])));let csv=rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(';')).join('\r\n');download('\ufeff'+csv,'laporan-martabak-banyuanyar94-'+today()+'.csv','text/csv;charset=utf-8');}
+function exportCSV(){
+  let ts=filteredTransactions();
+  let rows=[['No Transaksi','Tanggal','Pelanggan','Metode','Produk','Qty','Harga','Subtotal Item','Total Transaksi']];
+  ts.forEach(t=>t.items.forEach(x=>rows.push([t.id,new Date(t.date).toLocaleString('id-ID'),t.customer,t.method,x.name,x.qty,x.price,x.qty*x.price,t.total])));
+  let csv='\ufeff'+rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(';')).join('\r\n');
+  let fileName='laporan-martabak-banyuanyar94-'+today()+'.csv';
+  if(window.AndroidPrinter && typeof AndroidPrinter.exportCsv==='function'){
+    toast('Sedang mengekspor CSV...');
+    AndroidPrinter.exportCsv(csv,fileName);
+  } else {
+    try { download(csv,fileName,'text/csv;charset=utf-8'); toast('Ekspor CSV dimulai. Periksa folder Unduhan.'); }
+    catch(e) { toast('Ekspor CSV gagal: '+(e.message||e)); }
+  }
+}
+function onNativeCsvExportResult(success,fileName,detail){
+  if(success) toast('Ekspor berhasil: '+fileName+' tersimpan di '+detail);
+  else toast('Ekspor CSV gagal: '+detail);
+}
 function download(content,name,type){let blob=new Blob([content],{type}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();URL.revokeObjectURL(a.href)}
 function backupData(){download(JSON.stringify(data,null,2),'backup-martabak-banyuanyar94-'+today()+'.json','application/json')}
 function restoreData(e){let f=e.target.files[0];if(!f)return;let r=new FileReader();r.onload=()=>{try{let d=JSON.parse(r.result);if(!d.products||!d.transactions)throw Error();if(confirm('Pulihkan backup? Data saat ini akan diganti.')){data=d;persist();applySettings();renderProducts();renderProductTable();renderReports();toast('Backup berhasil dipulihkan.')}}catch(err){toast('File backup tidak valid.')}};r.readAsText(f);e.target.value=''}

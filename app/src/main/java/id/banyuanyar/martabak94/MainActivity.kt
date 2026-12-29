@@ -109,6 +109,48 @@ class MainActivity : Activity() {
             }.start()
         }
 
+        @JavascriptInterface fun exportCsv(csv: String, fileName: String) {
+            Thread {
+                try {
+                    if (Build.VERSION.SDK_INT < 29) {
+                        throw IllegalStateException("Ekspor CSV langsung ke Downloads memerlukan Android 10 atau lebih baru.")
+                    }
+                    val safeName = fileName.replace(Regex("[^A-Za-z0-9._-]"), "_")
+                        .let { if (it.endsWith(".csv")) it else "$it.csv" }
+                    val resolver = contentResolver
+                    val collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI
+                    val relativePath = Environment.DIRECTORY_DOWNLOADS + "/MBB94_Export/"
+                    val projection = arrayOf(MediaStore.MediaColumns._ID)
+                    val selection = "${MediaStore.MediaColumns.DISPLAY_NAME}=? AND ${MediaStore.MediaColumns.RELATIVE_PATH}=?"
+                    val args = arrayOf(safeName, relativePath)
+                    var existing: android.net.Uri? = null
+                    resolver.query(collection, projection, selection, args, null)?.use { cursor ->
+                        if (cursor.moveToFirst()) {
+                            val id = cursor.getLong(cursor.getColumnIndexOrThrow(MediaStore.MediaColumns._ID))
+                            existing = android.content.ContentUris.withAppendedId(collection, id)
+                        }
+                    }
+                    val uri = existing ?: resolver.insert(collection, ContentValues().apply {
+                        put(MediaStore.MediaColumns.DISPLAY_NAME, safeName)
+                        put(MediaStore.MediaColumns.MIME_TYPE, "text/csv")
+                        put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath)
+                    }) ?: throw IllegalStateException("Android tidak dapat membuat file CSV di Downloads")
+                    resolver.openOutputStream(uri, "wt")?.use { stream ->
+                        stream.write(csv.toByteArray(Charsets.UTF_8))
+                        stream.flush()
+                    } ?: throw IllegalStateException("Gagal membuka file CSV untuk ditulis")
+                    runOnUiThread {
+                        web.evaluateJavascript("if(window.onNativeCsvExportResult){window.onNativeCsvExportResult(true, '${safeName}', 'Download/MBB94_Export');}", null)
+                    }
+                } catch (e: Exception) {
+                    val msg = (e.message ?: e.javaClass.simpleName).replace("\\", "\\\\").replace("'", "\\'").replace("\\n", " ")
+                    runOnUiThread {
+                        web.evaluateJavascript("if(window.onNativeCsvExportResult){window.onNativeCsvExportResult(false, '', '${msg}');}", null)
+                    }
+                }
+            }.start()
+        }
+
         @JavascriptInterface fun isPrinterConnected(): Boolean {
             return socket?.isConnected == true && output != null
         }
