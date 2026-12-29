@@ -183,16 +183,24 @@ function openPrinterSettings(){
     if(panel) panel.scrollIntoView({behavior:'smooth',block:'center'});
   },100);
 }
-function refreshPrinterStatus(){
+let printerConnectedState=false;
+function setPrinterConnectionStatus(connected,message=''){
+  printerConnectedState=!!connected;
   const badge=document.getElementById('printerStatusBadge');
   const label=document.getElementById('printerStatusText');
   if(!badge||!label)return;
-  let connected=false;
-  try { connected=!!(window.AndroidPrinter && AndroidPrinter.isPrinterConnected()); } catch(e) {}
-  badge.classList.toggle('connected',connected);
-  badge.classList.toggle('disconnected',!connected);
-  label.textContent=connected?'Printer terhubung':'Printer tidak terhubung';
+  badge.classList.toggle('connected',printerConnectedState);
+  badge.classList.toggle('disconnected',!printerConnectedState);
+  label.textContent=printerConnectedState?'Printer terhubung':'Printer tidak terhubung';
+  badge.setAttribute('aria-label',label.textContent+'; tekan untuk pengaturan printer');
+  const detail=document.getElementById('printerStatus');
+  if(detail) detail.textContent='Status printer: '+(printerConnectedState?'terhubung':'belum terhubung')+(message?' — '+message:'');
 }
+function refreshPrinterStatus(){
+  // Native Android sends authoritative status callbacks after connect/print/disconnect.
+  setPrinterConnectionStatus(printerConnectedState);
+}
+
 function init(){document.getElementById('paymentMethod').addEventListener('change',updateQRISPreview);document.getElementById('todayLabel').textContent=new Date().toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'});document.getElementById('dateFrom').value=today().slice(0,8)+'01';document.getElementById('dateTo').value=today();document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));applySettings();renderProducts();renderCart();renderReports();renderProductTable()}
 function showTab(tab){document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));['kasir','laporan','produk','pengaturan'].forEach(id=>document.getElementById(id).classList.toggle('hidden',id!==tab));if(tab==='laporan')renderReports();if(tab==='produk')renderProductTable()}
 function renderProducts(){let cats=['Semua',...new Set(data.products.map(p=>p.category))];document.getElementById('categoryChips').innerHTML=cats.map(c=>`<button class="chip ${activeCategory===c?'active':''}" onclick="activeCategory='${esc(c)}';renderProducts()">${esc(c)}</button>`).join('');let q=document.getElementById('searchProduct').value.toLowerCase();let ps=data.products.filter(p=>(activeCategory==='Semua'||p.category===activeCategory)&&p.name.toLowerCase().includes(q));document.getElementById('productGrid').innerHTML=ps.length?ps.map(p=>`<div class="product">${p.photo?`<img class="product-photo" src="${p.photo}" alt="${esc(p.name)}">`:`<div class="prod-icon">${p.icon||'🍽️'}</div>`}<h3>${esc(p.name)}</h3><small class="muted">${esc(p.category)}</small><div class="price">${rupiah(p.price)}</div><button class="btn small" onclick="addCart(${p.id})">＋ Tambah</button></div>`).join(''):'<div class="empty">Produk tidak ditemukan.</div>'}

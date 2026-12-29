@@ -62,6 +62,16 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun notifyPrinterStatus(connected: Boolean, message: String = "") {
+        runOnUiThread {
+            val safeMessage = message.replace("\\", "\\\\").replace("'", "\\'")
+            web.evaluateJavascript(
+                "if(window.setPrinterConnectionStatus){window.setPrinterConnectionStatus($connected, '$safeMessage');}",
+                null
+            )
+        }
+    }
+
     inner class PrinterBridge {
         @JavascriptInterface fun isPrinterConnected(): Boolean {
             return socket?.isConnected == true && output != null
@@ -122,9 +132,11 @@ class MainActivity : Activity() {
                         out.flush()
                     }
                     runOnUiThread {
+                        notifyPrinterStatus(true, "Nota berhasil dikirim")
                         Toast.makeText(this@MainActivity, "Nota berhasil dikirim ke printer", Toast.LENGTH_LONG).show()
                     }
                 } catch (e: Exception) {
+                    notifyPrinterStatus(socket?.isConnected == true, e.message ?: "Gagal mencetak")
                     runOnUiThread {
                         Toast.makeText(this@MainActivity, "Gagal mencetak: ${e.javaClass.simpleName}: ${e.message}", Toast.LENGTH_LONG).show()
                     }
@@ -166,10 +178,14 @@ class MainActivity : Activity() {
 
                 socket = connectedSocket
                 output = connectedSocket?.outputStream
+                notifyPrinterStatus(true, "Terhubung ke ${device.name}")
                 runOnUiThread {
                     Toast.makeText(this, "Terhubung ke ${device.name}. Silakan lakukan tes cetak.", Toast.LENGTH_LONG).show()
                 }
             } catch (e: Exception) {
+                socket = null
+                output = null
+                notifyPrinterStatus(false, e.message ?: "Koneksi gagal")
                 runOnUiThread {
                     val detail = e.message ?: e.javaClass.simpleName
                     Toast.makeText(this, "Koneksi printer gagal: $detail", Toast.LENGTH_LONG).show()
@@ -180,6 +196,9 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         try { output?.close(); socket?.close() } catch (_: Exception) {}
+        socket = null
+        output = null
+        notifyPrinterStatus(false, "Aplikasi ditutup")
         super.onDestroy()
     }
 }
