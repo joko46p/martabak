@@ -141,9 +141,9 @@ body{background:#f5f6f8;color:var(--ink);font-size:14px}
   </div>
   <p id="printerStatus" class="muted" style="font-size:13px;margin-top:8px">Status printer: belum terhubung</p></div>
   <hr style="border:0;border-top:1px solid var(--line);margin:20px 0">
-  <h3>Cadangkan Data</h3><p class="muted">Simpan salinan produk dan transaksi agar data aman jika perangkat berganti.</p>
+  <h3>Cadangkan Data</h3><p class="muted">Backup JSON manual dan backup otomatis ke folder Download/MBB94_Backups setiap data disimpan.</p>
   <div class="actions"><button class="btn secondary" onclick="backupData()">Unduh Backup JSON</button><button class="btn ghost" onclick="document.getElementById('restoreFile').click()">Pulihkan Backup</button><input id="restoreFile" type="file" accept=".json,application/json" hidden onchange="restoreData(event)"></div>
-  <p style="font-size:12px;color:var(--muted);margin-top:12px">Data tersimpan di browser/perangkat ini. Jangan hapus data situs sebelum membuat backup.</p>
+  <p style="font-size:12px;color:var(--muted);margin-top:12px">Backup otomatis tersedia di Download/MBB94_Backups/MBB94_backup_latest.json (Android 10+). Sebelum uninstall atau ganti perangkat, pastikan file backup tersebut ada. Restore melalui tombol Pulihkan Backup.</p>
  </div>
 </section>
 </div>
@@ -170,7 +170,7 @@ function loadData(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.pr
 let dbPromise=null;
 function openDB(){if(!('indexedDB' in window))return Promise.resolve(null);if(dbPromise)return dbPromise;dbPromise=new Promise(resolve=>{let req=indexedDB.open('MBB94Database',1);req.onupgradeneeded=()=>{let db=req.result;if(!db.objectStoreNames.contains('app'))db.createObjectStore('app')};req.onsuccess=()=>resolve(req.result);req.onerror=()=>resolve(null)});return dbPromise}
 async function readDB(){let db=await openDB();if(!db)return null;return new Promise(resolve=>{try{let r=db.transaction('app','readonly').objectStore('app').get('main');r.onsuccess=()=>resolve(r.result||null);r.onerror=()=>resolve(null)}catch(e){resolve(null)}})}
-async function persist(){try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}let db=await openDB();if(db){try{await new Promise(resolve=>{let tx=db.transaction('app','readwrite');tx.objectStore('app').put(data,'main');tx.oncomplete=resolve;tx.onerror=resolve})}catch(e){}}}
+async function persist(){const snapshot=JSON.stringify(data);try{localStorage.setItem(KEY,snapshot)}catch(e){}let db=await openDB();if(db){try{await new Promise(resolve=>{let tx=db.transaction('app','readwrite');tx.objectStore('app').put(data,'main');tx.oncomplete=resolve;tx.onerror=resolve})}catch(e){}}try{if(window.AndroidPrinter&&typeof AndroidPrinter.saveBackup==='function'){AndroidPrinter.saveBackup(snapshot)}}catch(e){console.warn('Backup eksternal gagal:',e)}}
 async function bootstrap(){let saved=await readDB();if(saved&&saved.products&&saved.transactions){data=saved}else{data=loadData();if(!data.products||data.products.length<100)data.products=initialProducts;await persist()}try{if(navigator.storage&&navigator.storage.persist){let granted=await navigator.storage.persist();console.info('Persistent storage:',granted)}}catch(e){}init()}
 function rupiah(n){return new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0}).format(Number(n)||0)}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}

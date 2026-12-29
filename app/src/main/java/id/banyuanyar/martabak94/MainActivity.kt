@@ -7,6 +7,9 @@ import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothSocket
 import android.content.pm.PackageManager
+import android.content.ContentValues
+import android.provider.MediaStore
+import android.os.Environment
 import android.os.Build
 import android.os.Bundle
 import android.webkit.JavascriptInterface
@@ -73,6 +76,39 @@ class MainActivity : Activity() {
     }
 
     inner class PrinterBridge {
+        @JavascriptInterface fun saveBackup(json: String) {
+            Thread {
+                try {
+                    if (Build.VERSION.SDK_INT < 29) {
+                        throw IllegalStateException("Backup otomatis ke Downloads memerlukan Android 10 atau lebih baru. Gunakan backup JSON manual.")
+                    }
+                    val resolver = contentResolver
+                    val collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI
+                    val fileName = "MBB94_backup_latest.json"
+                    val relativePath = Environment.DIRECTORY_DOWNLOADS + "/MBB94_Backups/"
+                    val projection = arrayOf(android.provider.MediaStore.MediaColumns._ID)
+                    val selection = "${MediaStore.MediaColumns.DISPLAY_NAME}=? AND ${MediaStore.MediaColumns.RELATIVE_PATH}=?"
+                    val args = arrayOf(fileName, relativePath)
+                    var existing: android.net.Uri? = null
+                    resolver.query(collection, projection, selection, args, null)?.use { cursor ->
+                        if (cursor.moveToFirst()) {
+                            val id = cursor.getLong(cursor.getColumnIndexOrThrow(android.provider.MediaStore.MediaColumns._ID))
+                            existing = android.content.ContentUris.withAppendedId(collection, id)
+                        }
+                    }
+                    val uri = existing ?: resolver.insert(collection, ContentValues().apply {
+                        put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
+                        put(MediaStore.MediaColumns.MIME_TYPE, "application/json")
+                        put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath)
+                    }) ?: throw IllegalStateException("Tidak dapat membuat file backup")
+                    resolver.openOutputStream(uri, "wt")?.bufferedWriter(Charsets.UTF_8)?.use { it.write(json) }
+                        ?: throw IllegalStateException("Tidak dapat menulis file backup")
+                } catch (e: Exception) {
+                    android.util.Log.e("MBB94Backup", "Auto backup gagal", e)
+                }
+            }.start()
+        }
+
         @JavascriptInterface fun isPrinterConnected(): Boolean {
             return socket?.isConnected == true && output != null
         }
