@@ -14,10 +14,6 @@ import android.os.Build
 import android.os.Bundle
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
-import android.webkit.ValueCallback
-import android.webkit.WebChromeClient.FileChooserParams
-import android.content.Intent
-import android.net.Uri
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
@@ -27,8 +23,6 @@ import java.util.UUID
 
 class MainActivity : Activity() {
     private lateinit var web: WebView
-    private var pendingFileChooser: ValueCallback<Array<Uri>>? = null
-    private val backupPickerRequestCode = 4102
     private val adapter: BluetoothAdapter? get() = BluetoothAdapter.getDefaultAdapter()
     private var socket: BluetoothSocket? = null
     private var output: OutputStream? = null
@@ -39,47 +33,12 @@ class MainActivity : Activity() {
         web = WebView(this)
         web.settings.javaScriptEnabled = true
         web.settings.domStorageEnabled = true
-        web.webChromeClient = object : WebChromeClient() {
-            override fun onShowFileChooser(
-                webView: WebView?,
-                filePathCallback: ValueCallback<Array<Uri>>?,
-                fileChooserParams: FileChooserParams?
-            ): Boolean {
-                pendingFileChooser?.onReceiveValue(null)
-                pendingFileChooser = filePathCallback
-                return try {
-                    val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-                        addCategory(Intent.CATEGORY_OPENABLE)
-                        type = "application/json"
-                        putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/json", "text/json", "text/plain", "*/*"))
-                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    }
-                    startActivityForResult(intent, backupPickerRequestCode)
-                    true
-                } catch (e: Exception) {
-                    pendingFileChooser?.onReceiveValue(null)
-                    pendingFileChooser = null
-                    Toast.makeText(this@MainActivity, "Tidak dapat membuka pemilih file: ${e.message}", Toast.LENGTH_LONG).show()
-                    false
-                }
-            }
-        }
+        web.webChromeClient = WebChromeClient()
         web.webViewClient = WebViewClient()
         web.addJavascriptInterface(PrinterBridge(), "AndroidPrinter")
         setContentView(web)
         web.loadUrl("file:///android_asset/index.html")
         requestBtPermission()
-    }
-
-    @Deprecated("Deprecated in Android API; kept for WebView file chooser compatibility")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == backupPickerRequestCode) {
-            val callback = pendingFileChooser
-            pendingFileChooser = null
-            val result = if (resultCode == RESULT_OK && data?.data != null) arrayOf(data.data!!) else null
-            callback?.onReceiveValue(result)
-        }
     }
 
     private fun hasBluetoothPermissions(): Boolean {
@@ -146,48 +105,6 @@ class MainActivity : Activity() {
                         ?: throw IllegalStateException("Tidak dapat menulis file backup")
                 } catch (e: Exception) {
                     android.util.Log.e("MBB94Backup", "Auto backup gagal", e)
-                }
-            }.start()
-        }
-
-        @JavascriptInterface fun exportCsv(csv: String, fileName: String) {
-            Thread {
-                try {
-                    if (Build.VERSION.SDK_INT < 29) {
-                        throw IllegalStateException("Ekspor CSV langsung ke Downloads memerlukan Android 10 atau lebih baru.")
-                    }
-                    val safeName = fileName.replace(Regex("[^A-Za-z0-9._-]"), "_")
-                        .let { if (it.endsWith(".csv")) it else "$it.csv" }
-                    val resolver = contentResolver
-                    val collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI
-                    val relativePath = Environment.DIRECTORY_DOWNLOADS + "/MBB94_Export/"
-                    val projection = arrayOf(MediaStore.MediaColumns._ID)
-                    val selection = "${MediaStore.MediaColumns.DISPLAY_NAME}=? AND ${MediaStore.MediaColumns.RELATIVE_PATH}=?"
-                    val args = arrayOf(safeName, relativePath)
-                    var existing: android.net.Uri? = null
-                    resolver.query(collection, projection, selection, args, null)?.use { cursor ->
-                        if (cursor.moveToFirst()) {
-                            val id = cursor.getLong(cursor.getColumnIndexOrThrow(MediaStore.MediaColumns._ID))
-                            existing = android.content.ContentUris.withAppendedId(collection, id)
-                        }
-                    }
-                    val uri = existing ?: resolver.insert(collection, ContentValues().apply {
-                        put(MediaStore.MediaColumns.DISPLAY_NAME, safeName)
-                        put(MediaStore.MediaColumns.MIME_TYPE, "text/csv")
-                        put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath)
-                    }) ?: throw IllegalStateException("Android tidak dapat membuat file CSV di Downloads")
-                    resolver.openOutputStream(uri, "wt")?.use { stream ->
-                        stream.write(csv.toByteArray(Charsets.UTF_8))
-                        stream.flush()
-                    } ?: throw IllegalStateException("Gagal membuka file CSV untuk ditulis")
-                    runOnUiThread {
-                        web.evaluateJavascript("if(window.onNativeCsvExportResult){window.onNativeCsvExportResult(true, '${safeName}', 'Download/MBB94_Export');}", null)
-                    }
-                } catch (e: Exception) {
-                    val msg = (e.message ?: e.javaClass.simpleName).replace("\\", "\\\\").replace("'", "\\'").replace("\\n", " ")
-                    runOnUiThread {
-                        web.evaluateJavascript("if(window.onNativeCsvExportResult){window.onNativeCsvExportResult(false, '', '${msg}');}", null)
-                    }
                 }
             }.start()
         }

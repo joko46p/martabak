@@ -58,6 +58,21 @@ body{background:#f5f6f8;color:var(--ink);font-size:14px}
 @media(max-width:850px){.top{padding:12px 14px}.tabs{padding:9px 12px;gap:7px}.layout{grid-template-columns:1fr;padding:10px;gap:10px}.cart{position:static}.products{grid-template-columns:repeat(2,minmax(0,1fr))}.product{min-height:205px}}
 @media(min-width:851px) and (max-width:1100px){.layout{grid-template-columns:minmax(0,1fr) 320px;padding:12px;gap:10px}.products{grid-template-columns:repeat(3,minmax(0,1fr))}}
 
+
+.daily-chart-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px 0}
+.daily-chart-panel{background:#fff;border:1px solid var(--line);border-radius:15px;padding:15px;min-width:0}
+.daily-chart-panel h3{margin:0 0 4px;font-size:15px}.daily-chart-panel p{margin:0 0 12px;color:var(--muted);font-size:12px}
+.daily-bars{display:flex;align-items:flex-end;gap:8px;overflow-x:auto;min-height:170px;padding:12px 4px 4px}
+.daily-bar-item{flex:0 0 42px;min-width:42px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:6px;height:150px}
+.daily-bar-value{font-size:10px;font-weight:700;white-space:nowrap;color:#5f6268}
+.daily-bar{width:24px;min-height:3px;border-radius:7px 7px 2px 2px;background:#f07818}
+.daily-bar.revenue{background:#25865a}
+.daily-bar-date{font-size:10px;color:var(--muted);white-space:nowrap}
+.edit-item-row{display:grid;grid-template-columns:minmax(0,1fr) 70px 105px 38px;gap:6px;align-items:end;padding:9px 0;border-bottom:1px solid var(--line)}
+.edit-item-row select,.edit-item-row input{width:100%;min-width:0;padding:8px;border:1px solid var(--line);border-radius:8px;font-size:12px;background:#fff}
+.edit-item-row label{display:block;font-size:10px;color:var(--muted);margin-bottom:4px}
+@media(max-width:760px){.daily-chart-grid{grid-template-columns:1fr}.edit-item-row{grid-template-columns:minmax(0,1fr) 58px 88px 34px}.daily-bars{min-height:145px}}
+
 </style>
 </head>
 <body>
@@ -113,7 +128,12 @@ body{background:#f5f6f8;color:var(--ink);font-size:14px}
   <div class="stat"><small>Produk terjual</small><strong id="rQty">0</strong></div>
   <div class="stat"><small>Estimasi laba kotor*</small><strong id="rProfit">Rp0</strong></div>
  </div>
- <p class="muted" style="font-size:12px;margin:0 0 12px">*Estimasi laba hanya ditampilkan jika modal per porsi telah diisi pada semua produk yang terjual.</p><div class="panel"><div class="section-head"><h2>Riwayat Transaksi</h2></div><div class="table-wrap"><table><thead><tr><th>No. Transaksi</th><th>Waktu</th><th>Pelanggan</th><th>Metode</th><th>Total</th><th>Aksi</th></tr></thead><tbody id="transactionRows"></tbody></table></div></div>
+ <p class="muted" style="font-size:12px;margin:0 0 12px">*Estimasi laba hanya ditampilkan jika modal per porsi telah diisi pada semua produk yang terjual.</p>
+ <div class="daily-chart-grid">
+  <div class="daily-chart-panel"><h3>Diagram Pesanan Harian</h3><p>Jumlah transaksi per tanggal pada rentang laporan.</p><div id="dailyOrdersChart" class="daily-bars"><div class="empty">Belum ada data.</div></div></div>
+  <div class="daily-chart-panel"><h3>Diagram Pendapatan Harian</h3><p>Total pendapatan per tanggal pada rentang laporan.</p><div id="dailyRevenueChart" class="daily-bars"><div class="empty">Belum ada data.</div></div></div>
+ </div>
+ <div class="panel"><div class="section-head"><h2>Riwayat Transaksi</h2></div><div class="table-wrap"><table><thead><tr><th>No. Pesanan</th><th>No. Transaksi</th><th>Waktu</th><th>Pelanggan</th><th>Metode</th><th>Total</th><th>Aksi</th></tr></thead><tbody id="transactionRows"></tbody></table></div></div>
  <div class="panel" style="margin-top:14px"><div class="section-head"><h2>Produk Terlaris</h2></div><div class="table-wrap"><table><thead><tr><th>Produk</th><th>Jumlah</th><th>Omzet</th></tr></thead><tbody id="bestRows"></tbody></table></div></div>
 </section>
 
@@ -142,8 +162,8 @@ body{background:#f5f6f8;color:var(--ink);font-size:14px}
   <p id="printerStatus" class="muted" style="font-size:13px;margin-top:8px">Status printer: belum terhubung</p></div>
   <hr style="border:0;border-top:1px solid var(--line);margin:20px 0">
   <h3>Cadangkan Data</h3><p class="muted">Backup JSON manual dan backup otomatis ke folder Download/MBB94_Backups setiap data disimpan.</p>
-  <div class="actions"><button class="btn secondary" onclick="backupData()">Unduh Backup JSON</button><button class="btn ghost" onclick="document.getElementById('restoreFile').click()">Pulihkan Backup</button><input id="restoreFile" type="file" accept=".json,application/json,text/json" hidden onchange="restoreData(event)"></div>
-  <p style="font-size:12px;color:var(--muted);margin-top:12px">Pilih file backup JSON dari folder Download/MBB94_Backups atau lokasi penyimpanan lain. Setelah file dipilih, aplikasi akan memeriksa isi backup dan menampilkan hasil berhasil/gagal. Data saat ini akan diganti setelah konfirmasi.</p>
+  <div class="actions"><button class="btn secondary" onclick="backupData()">Unduh Backup JSON</button><button class="btn ghost" onclick="document.getElementById('restoreFile').click()">Pulihkan Backup</button><input id="restoreFile" type="file" accept=".json,application/json" hidden onchange="restoreData(event)"></div>
+  <p style="font-size:12px;color:var(--muted);margin-top:12px">Backup otomatis tersedia di Download/MBB94_Backups/MBB94_backup_latest.json (Android 10+). Sebelum uninstall atau ganti perangkat, pastikan file backup tersebut ada. Restore melalui tombol Pulihkan Backup.</p>
  </div>
 </section>
 </div>
@@ -171,7 +191,7 @@ let dbPromise=null;
 function openDB(){if(!('indexedDB' in window))return Promise.resolve(null);if(dbPromise)return dbPromise;dbPromise=new Promise(resolve=>{let req=indexedDB.open('MBB94Database',1);req.onupgradeneeded=()=>{let db=req.result;if(!db.objectStoreNames.contains('app'))db.createObjectStore('app')};req.onsuccess=()=>resolve(req.result);req.onerror=()=>resolve(null)});return dbPromise}
 async function readDB(){let db=await openDB();if(!db)return null;return new Promise(resolve=>{try{let r=db.transaction('app','readonly').objectStore('app').get('main');r.onsuccess=()=>resolve(r.result||null);r.onerror=()=>resolve(null)}catch(e){resolve(null)}})}
 async function persist(){const snapshot=JSON.stringify(data);try{localStorage.setItem(KEY,snapshot)}catch(e){}let db=await openDB();if(db){try{await new Promise(resolve=>{let tx=db.transaction('app','readwrite');tx.objectStore('app').put(data,'main');tx.oncomplete=resolve;tx.onerror=resolve})}catch(e){}}try{if(window.AndroidPrinter&&typeof AndroidPrinter.saveBackup==='function'){AndroidPrinter.saveBackup(snapshot)}}catch(e){console.warn('Backup eksternal gagal:',e)}}
-async function bootstrap(){let saved=await readDB();if(saved&&saved.products&&saved.transactions){data=saved}else{data=loadData();if(!data.products||data.products.length<100)data.products=initialProducts;await persist()}try{if(navigator.storage&&navigator.storage.persist){let granted=await navigator.storage.persist();console.info('Persistent storage:',granted)}}catch(e){}init()}
+async function bootstrap(){let saved=await readDB();if(saved&&saved.products&&saved.transactions){data=saved}else{data=loadData();if(!data.products||data.products.length<100)data.products=initialProducts;await persist()}migrateOrderNumbers();try{if(navigator.storage&&navigator.storage.persist){let granted=await navigator.storage.persist();console.info('Persistent storage:',granted)}}catch(e){}init()}
 function rupiah(n){return new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0}).format(Number(n)||0)}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function toast(s){let t=document.getElementById('toast');t.textContent=s;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2400)}
@@ -211,8 +231,30 @@ function totals(){let sub=cart.reduce((a,x)=>a+x.price*x.qty,0),disc=Math.max(0,
 function updateQRISPreview(){let method=document.getElementById('paymentMethod');let show=!!method&&method.value==='QRIS';let box=document.getElementById('qrisInlinePreview');if(!box)return;box.classList.toggle('hidden',!show);if(show){let im=document.getElementById('qrisInlineImage');if(im){im.setAttribute('src',QRIS_IMAGE);im.style.display='block';}let amount=document.getElementById('qrisInlineAmount');if(amount)amount.textContent=rupiah(totals().total)}}
 function renderCart(){let el=document.getElementById('cartItems');el.innerHTML=cart.length?cart.map(x=>`<div class="cart-row"><div><strong>${esc(x.name)}</strong><div class="muted">${rupiah(x.price)} × ${x.qty}</div></div><div class="qty"><button onclick="changeQty(${x.id},-1)">−</button><b>${x.qty}</b><button onclick="changeQty(${x.id},1)">+</button></div></div>`).join(''):'<div class="empty">Belum ada produk dipilih</div>';let t=totals();document.getElementById('subtotal').textContent=rupiah(t.sub);document.getElementById('discountText').textContent=rupiah(t.disc);document.getElementById('grandTotal').textContent=rupiah(t.total);renderChange();updateQRISPreview()}
 function renderChange(){let t=totals(),paid=Number(document.getElementById('paid').value)||0;document.getElementById('change').textContent=rupiah(Math.max(0,paid-t.total))}
-function buildTransaction(){let t=totals(),method=document.getElementById('paymentMethod').value,paid=Number(document.getElementById('paid').value)||0;if(method==='Tunai'&&paid<t.total){toast('Uang diterima masih kurang.');return null}if(method!=='Tunai'&&paid===0)paid=t.total;if(paid<t.total){toast('Pembayaran belum mencukupi.');return null}return {id:'MBB94-'+Date.now(),date:new Date().toISOString(),customer:document.getElementById('customerName').value.trim(),method,items:cart.map(x=>({id:x.id,name:x.name,price:x.price,cost:x.cost,qty:x.qty})),subtotal:t.sub,discount:t.disc,total:t.total,paid,change:Math.max(0,paid-t.total)}}
-function commitTransaction(trx){data.transactions.unshift(trx);persist();showReceipt(trx);cart=[];document.getElementById('discount').value=0;document.getElementById('paid').value='';document.getElementById('customerName').value='';renderCart();renderReports();document.getElementById('paymentContent').innerHTML=`<h3>Transaksi berhasil disimpan!</h3><p>Total: <strong>${rupiah(trx.total)}</strong></p><p>Nomor: ${trx.id}</p><div class="actions"><button class="btn" onclick="printReceipt()">Cetak Struk</button><button class="btn secondary" onclick="closePayment()">Selesai</button></div>`;document.getElementById('paymentModal').classList.add('show')}
+function localDateKey(value){const d=value instanceof Date?value:new Date(value);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
+function nextDailyOrderNumber(dateValue=new Date()){
+  const key=localDateKey(dateValue);
+  const max=data.transactions.reduce((m,t)=>{
+    const day=t.orderDate || localDateKey(t.date);
+    const n=Number(t.orderNo)||0;
+    return day===key?Math.max(m,n):m;
+  },0);
+  return max+1;
+}
+function migrateOrderNumbers(){
+  const ordered=[...data.transactions].sort((a,b)=>new Date(a.date)-new Date(b.date));
+  if(!ordered.some(t=>!Number(t.orderNo)))return;
+  const counters={};
+  ordered.forEach(t=>{
+    const day=t.orderDate||localDateKey(t.date);
+    counters[day]=(counters[day]||0)+1;
+    t.orderDate=day;
+    t.orderNo=counters[day];
+  });
+  persist();
+}
+function buildTransaction(){let t=totals(),method=document.getElementById('paymentMethod').value,paid=Number(document.getElementById('paid').value)||0;if(method==='Tunai'&&paid<t.total){toast('Uang diterima masih kurang.');return null}if(method!=='Tunai'&&paid===0)paid=t.total;if(paid<t.total){toast('Pembayaran belum mencukupi.');return null}const transactionDate=new Date();const orderDate=localDateKey(transactionDate);return {id:'MBB94-'+Date.now(),date:transactionDate.toISOString(),orderDate,orderNo:nextDailyOrderNumber(transactionDate),customer:document.getElementById('customerName').value.trim(),method,items:cart.map(x=>({id:x.id,name:x.name,price:x.price,cost:x.cost,qty:x.qty})),subtotal:t.sub,discount:t.disc,total:t.total,paid,change:Math.max(0,paid-t.total)}}
+function commitTransaction(trx){data.transactions.unshift(trx);persist();showReceipt(trx);cart=[];document.getElementById('discount').value=0;document.getElementById('paid').value='';document.getElementById('customerName').value='';renderCart();renderReports();document.getElementById('paymentContent').innerHTML=`<h3>Transaksi berhasil disimpan!</h3><p>Total: <strong>${rupiah(trx.total)}</strong></p><p><strong>Pesanan ${trx.orderNo||'-'}</strong></p><p>Nomor transaksi: ${trx.id}</p><div class="actions"><button class="btn" onclick="printReceipt()">Cetak Struk</button><button class="btn secondary" onclick="closePayment()">Selesai</button></div>`;document.getElementById('paymentModal').classList.add('show')}
 function checkout(){if(!cart.length)return toast('Pilih produk terlebih dahulu.');let trx=buildTransaction();if(!trx)return;if(trx.method==='QRIS'){window.pendingQRISTransaction=trx;document.getElementById('paymentContent').innerHTML=`<h3>Pembayaran QRIS</h3><p>Silakan minta pelanggan memindai QRIS resmi Martabak Bangka 94.</p><div style="text-align:center"><img src="${QRIS_IMAGE}" alt="QRIS Martabak Bangka 94" style="width:min(100%,340px);height:auto;border:1px solid #eee;border-radius:10px"></div><h2 style="text-align:center;color:var(--brand)">${rupiah(trx.total)}</h2><p class="muted" style="text-align:center;font-size:12px">Pastikan pembayaran berhasil pada aplikasi pelanggan sebelum konfirmasi.</p><div class="actions"><button class="btn" onclick="confirmQRIS()">Pembayaran diterima • Simpan transaksi</button><button class="btn ghost" onclick="cancelQRIS()">Batal</button></div>`;document.getElementById('paymentModal').classList.add('show');return}commitTransaction(trx)}
 function confirmQRIS(){let trx=window.pendingQRISTransaction;if(!trx)return;window.pendingQRISTransaction=null;commitTransaction(trx)}
 function cancelQRIS(){window.pendingQRISTransaction=null;closePayment()}
@@ -236,6 +278,7 @@ function makeThermalReceipt(t){
   if(s.address) lines.push(center(String(s.address)));
   if(s.phone) lines.push(center(String(s.phone)));
   lines.push(rule);
+  lines.push('PESANAN '+(t.orderNo||'-'));
   lines.push('No: '+t.id);
   lines.push(new Date(t.date).toLocaleString('id-ID'));
   if(t.customer) lines.push('Pelanggan: '+String(t.customer).slice(0,20));
@@ -256,7 +299,7 @@ function makeThermalReceipt(t){
   lines.push('');
   return lines.join('\n');
 }
-function showReceipt(t){currentReceiptData=t;let s=data.settings;document.getElementById('receiptPrint').innerHTML=`<div style="width:54mm;max-width:100%;margin:0 auto;font:11px/1.35 monospace;color:#000;text-align:center;overflow-wrap:anywhere"><h2 style="font-size:13px;margin:2px 0">${esc(s.name)}</h2><div>${esc(s.address)}</div><div>${esc(s.phone)}</div><hr>${new Date(t.date).toLocaleString('id-ID')}<br>${t.id}<br>${t.customer?'Pelanggan: '+esc(t.customer):''}<hr><div style="text-align:left">${t.items.map(x=>`<div>${esc(x.name)}<br>${x.qty} x ${rupiah(x.price)} <span style="float:right">${rupiah(x.price*x.qty)}</span></div>`).join('<br>')}</div><hr><div style="text-align:left">Subtotal <span style="float:right">${rupiah(t.subtotal)}</span><br>Diskon <span style="float:right">${rupiah(t.discount)}</span><br><b>Total <span style="float:right">${rupiah(t.total)}</span></b><br>Bayar <span style="float:right">${rupiah(t.paid)}</span><br>Kembali <span style="float:right">${rupiah(t.change)}</span><br>Metode <span style="float:right">${esc(t.method)}</span></div><hr>${esc(s.footer)}</div>`}
+function showReceipt(t){currentReceiptData=t;let s=data.settings;document.getElementById('receiptPrint').innerHTML=`<div style="width:54mm;max-width:100%;margin:0 auto;font:11px/1.35 monospace;color:#000;text-align:center;overflow-wrap:anywhere"><h2 style="font-size:13px;margin:2px 0">${esc(s.name)}</h2><div>${esc(s.address)}</div><div>${esc(s.phone)}</div><hr>${new Date(t.date).toLocaleString('id-ID')}<br><b>PESANAN ${t.orderNo||'-'}</b><br>${t.id}<br>${t.customer?'Pelanggan: '+esc(t.customer):''}<hr><div style="text-align:left">${t.items.map(x=>`<div>${esc(x.name)}<br>${x.qty} x ${rupiah(x.price)} <span style="float:right">${rupiah(x.price*x.qty)}</span></div>`).join('<br>')}</div><hr><div style="text-align:left">Subtotal <span style="float:right">${rupiah(t.subtotal)}</span><br>Diskon <span style="float:right">${rupiah(t.discount)}</span><br><b>Total <span style="float:right">${rupiah(t.total)}</span></b><br>Bayar <span style="float:right">${rupiah(t.paid)}</span><br>Kembali <span style="float:right">${rupiah(t.change)}</span><br>Metode <span style="float:right">${esc(t.method)}</span></div><hr>${esc(s.footer)}</div>`}
 function printReceipt(){
  const receipt=document.getElementById('receiptPrint');
  if(window.AndroidPrinter && typeof window.AndroidPrinter.printReceipt==='function'){
@@ -275,29 +318,48 @@ function clearProductPhoto(){pendingProductPhoto=null;removeProductPhoto=true;do
 function saveProduct(){let id=Number(document.getElementById('editId').value),name=document.getElementById('pName').value.trim(),price=Number(document.getElementById('pPrice').value),cost=Number(document.getElementById('pCost').value);if(!name||price<=0||cost<0)return toast('Lengkapi nama, harga, dan modal produk.');let old=id?data.products.find(x=>x.id===id):null;let photo=removeProductPhoto?null:(pendingProductPhoto||old?.photo||null);let p={id:id||Date.now(),name,category:document.getElementById('pCategory').value,icon:document.getElementById('pIcon').value,price,cost,photo};if(id)data.products=data.products.map(x=>x.id===id?p:x);else data.products.push(p);persist();closeProduct();renderProducts();renderProductTable();toast('Produk disimpan.')}
 function deleteProduct(id){if(!confirm('Hapus produk ini?'))return;data.products=data.products.filter(p=>p.id!==id);persist();renderProducts();renderProductTable()}
 function filteredTransactions(){let a=document.getElementById('dateFrom').value,b=document.getElementById('dateTo').value;return data.transactions.filter(t=>{let d=t.date.slice(0,10);return(!a||d>=a)&&(!b||d<=b)})}
-function renderReports(){if(!document.getElementById('dateFrom'))return;let ts=filteredTransactions(),rev=ts.reduce((a,t)=>a+t.total,0),qty=ts.reduce((a,t)=>a+t.items.reduce((b,x)=>b+x.qty,0),0),costKnown=ts.every(t=>t.items.every(x=>Number(x.cost)>0)),profit=ts.reduce((a,t)=>a+t.items.reduce((b,x)=>b+(x.price-x.cost)*x.qty,0)-t.discount,0);document.getElementById('rRevenue').textContent=rupiah(rev);document.getElementById('rCount').textContent=ts.length;document.getElementById('rQty').textContent=qty;document.getElementById('rProfit').textContent=costKnown?rupiah(profit):'Isi modal produk';document.getElementById('transactionRows').innerHTML=ts.length?ts.map(t=>`<tr><td>${t.id}</td><td>${new Date(t.date).toLocaleString('id-ID')}</td><td>${esc(t.customer||'-')}</td><td>${esc(t.method)}</td><td>${rupiah(t.total)}</td><td><button class="btn secondary small" onclick="viewTransaction('${t.id}')">Struk</button></td></tr>`).join(''):'<tr><td colspan="6" class="empty">Belum ada transaksi pada rentang tanggal ini.</td></tr>';let map={};ts.forEach(t=>t.items.forEach(x=>{if(!map[x.name])map[x.name]={qty:0,revenue:0};map[x.name].qty+=x.qty;map[x.name].revenue+=x.price*x.qty}));let best=Object.entries(map).sort((a,b)=>b[1].qty-a[1].qty);document.getElementById('bestRows').innerHTML=best.length?best.map(([n,v])=>`<tr><td>${esc(n)}</td><td>${v.qty}</td><td>${rupiah(v.revenue)}</td></tr>`).join(''):'<tr><td colspan="3" class="empty">Belum ada data.</td></tr>'}
+function renderReports(){if(!document.getElementById('dateFrom'))return;let ts=filteredTransactions(),rev=ts.reduce((a,t)=>a+t.total,0),qty=ts.reduce((a,t)=>a+t.items.reduce((b,x)=>b+x.qty,0),0),costKnown=ts.every(t=>t.items.every(x=>Number(x.cost)>0)),profit=ts.reduce((a,t)=>a+t.items.reduce((b,x)=>b+(x.price-x.cost)*x.qty,0)-t.discount,0);document.getElementById('rRevenue').textContent=rupiah(rev);document.getElementById('rCount').textContent=ts.length;document.getElementById('rQty').textContent=qty;document.getElementById('rProfit').textContent=costKnown?rupiah(profit):'Isi modal produk';document.getElementById('transactionRows').innerHTML=ts.length?ts.map(t=>`<tr><td><strong>Pesanan ${t.orderNo||'-'}</strong></td><td>${t.id}</td><td>${new Date(t.date).toLocaleString('id-ID')}</td><td>${esc(t.customer||'-')}</td><td>${esc(t.method)}</td><td>${rupiah(t.total)}</td><td><div class="actions"><button class="btn secondary small" onclick="viewTransaction('${t.id}')">Struk</button><button class="btn ghost small" onclick="editTransaction('${t.id}')">Edit</button><button class="btn danger small" onclick="deleteTransaction('${t.id}')">Hapus</button></div></td></tr>`).join(''):'<tr><td colspan="7" class="empty">Belum ada transaksi pada rentang tanggal ini.</td></tr>';renderDailyCharts(ts);let map={};ts.forEach(t=>t.items.forEach(x=>{if(!map[x.name])map[x.name]={qty:0,revenue:0};map[x.name].qty+=x.qty;map[x.name].revenue+=x.price*x.qty}));let best=Object.entries(map).sort((a,b)=>b[1].qty-a[1].qty);document.getElementById('bestRows').innerHTML=best.length?best.map(([n,v])=>`<tr><td>${esc(n)}</td><td>${v.qty}</td><td>${rupiah(v.revenue)}</td></tr>`).join(''):'<tr><td colspan="3" class="empty">Belum ada data.</td></tr>'}
+function renderDailyCharts(ts){
+  const byDay={};
+  ts.forEach(t=>{const day=t.orderDate||localDateKey(t.date);if(!byDay[day])byDay[day]={orders:0,revenue:0};byDay[day].orders++;byDay[day].revenue+=Number(t.total)||0});
+  const days=Object.keys(byDay).sort();
+  const maxOrders=Math.max(1,...days.map(d=>byDay[d].orders));
+  const maxRevenue=Math.max(1,...days.map(d=>byDay[d].revenue));
+  const make=(kind,max)=>days.length?days.map(day=>{const value=byDay[day][kind];const height=Math.max(4,Math.round(value/max*108));const label=kind==='orders'?String(value):shortChartMoney(value);return `<div class="daily-bar-item"><div class="daily-bar-value">${label}</div><div class="daily-bar ${kind==='revenue'?'revenue':''}" style="height:${height}px" title="${day}: ${kind==='orders'?value+' pesanan':rupiah(value)}"></div><div class="daily-bar-date">${day.slice(8,10)}/${day.slice(5,7)}</div></div>`}).join(''):'<div class="empty">Belum ada transaksi pada rentang tanggal ini.</div>';
+  document.getElementById('dailyOrdersChart').innerHTML=make('orders',maxOrders);
+  document.getElementById('dailyRevenueChart').innerHTML=make('revenue',maxRevenue);
+}
+function shortChartMoney(value){if(value>=1000000)return (value/1000000).toFixed(1)+'jt';if(value>=1000)return Math.round(value/1000)+'rb';return String(value)}
+function editTransaction(id){
+  const t=data.transactions.find(x=>x.id===id);if(!t)return;
+  const options=data.products.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('');
+  const rows=t.items.map((x,i)=>editItemRow(x,i,options)).join('');
+  document.getElementById('paymentContent').innerHTML=`<h3>Edit Transaksi</h3><p class="muted">Pesanan ${t.orderNo||'-'} • ${t.id}</p><div class="field"><label>Nama pelanggan</label><input id="editCustomer" value="${esc(t.customer||'')}"></div><div class="field"><label>Metode pembayaran</label><select id="editMethod"><option ${t.method==='Tunai'?'selected':''}>Tunai</option><option ${t.method==='QRIS'?'selected':''}>QRIS</option><option ${t.method==='Transfer'?'selected':''}>Transfer</option><option ${t.method==='Debit'?'selected':''}>Debit</option></select></div><div class="field"><label>Daftar item (nama menu, jumlah, harga satuan)</label><div id="editItems">${rows}</div><button class="btn secondary small" type="button" onclick="addEditItem()">＋ Tambah menu</button></div><div class="grid2"><div class="field"><label>Diskon (Rp)</label><input id="editDiscount" type="number" min="0" value="${Number(t.discount)||0}"></div><div class="field"><label>Uang diterima (Rp)</label><input id="editPaid" type="number" min="0" value="${Number(t.paid)||0}"></div></div><div class="actions"><button class="btn" onclick="saveTransactionEdit('${t.id}')">Simpan Perubahan</button><button class="btn ghost" onclick="closePayment()">Batal</button></div>`;
+  document.getElementById('paymentModal').classList.add('show');
+}
+function editItemRow(item,index,options){
+  const hasProduct=data.products.some(p=>String(p.id)===String(item.id));
+  const fallback=hasProduct?'':`<option value="${esc(item.id)}" selected>${esc(item.name)} (produk lama)</option>`;
+  const productOptions=data.products.map(p=>`<option value="${p.id}" ${String(p.id)===String(item.id)?'selected':''}>${esc(p.name)}</option>`).join('');
+  return `<div class="edit-item-row"><div><label>Menu</label><select class="edit-item-product" onchange="editProductChanged(this)">${fallback}${productOptions}</select></div><div><label>Jumlah</label><input class="edit-item-qty" type="number" min="1" value="${Number(item.qty)||1}"></div><div><label>Harga</label><input class="edit-item-price" type="number" min="0" value="${Number(item.price)||0}"></div><button class="btn danger small" type="button" onclick="this.closest('.edit-item-row').remove()">×</button></div>`;
+}
+function addEditItem(){const first=data.products[0];if(!first)return toast('Belum ada produk.');const options=data.products.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('');const holder=document.getElementById('editItems');holder.insertAdjacentHTML('beforeend',editItemRow({id:first.id,name:first.name,qty:1,price:first.price},Date.now(),options));}
+function editProductChanged(select){const p=data.products.find(x=>String(x.id)===String(select.value));if(!p)return;const row=select.closest('.edit-item-row');row.querySelector('.edit-item-price').value=p.price;}
+async function saveTransactionEdit(id){
+  const t=data.transactions.find(x=>x.id===id);if(!t)return;
+  const rows=[...document.querySelectorAll('#editItems .edit-item-row')];if(!rows.length)return toast('Transaksi harus memiliki minimal satu menu.');
+  const items=[];
+  for(const row of rows){const select=row.querySelector('.edit-item-product');const qty=Number(row.querySelector('.edit-item-qty').value);const price=Number(row.querySelector('.edit-item-price').value);const product=data.products.find(p=>String(p.id)===String(select.value));if(!qty||qty<1||price<0)return toast('Periksa jumlah dan harga menu.');if(product)items.push({id:product.id,name:product.name,price,cost:Number(product.cost)||0,qty});else items.push({id:select.value,name:select.selectedOptions[0]?.textContent.replace(' (produk lama)','')||'Produk',price,cost:0,qty});}
+  const subtotal=items.reduce((sum,x)=>sum+x.price*x.qty,0);const discount=Math.max(0,Math.min(subtotal,Number(document.getElementById('editDiscount').value)||0));const total=subtotal-discount;const paid=Number(document.getElementById('editPaid').value)||0;if(paid<total)return toast('Uang diterima tidak boleh kurang dari total.');
+  t.customer=document.getElementById('editCustomer').value.trim();t.method=document.getElementById('editMethod').value;t.items=items;t.subtotal=subtotal;t.discount=discount;t.total=total;t.paid=paid;t.change=Math.max(0,paid-total);t.editedAt=new Date().toISOString();
+  await persist();renderReports();closePayment();toast('Perubahan transaksi berhasil disimpan.');
+}
+async function deleteTransaction(id){const t=data.transactions.find(x=>x.id===id);if(!t)return;if(!confirm(`Hapus Pesanan ${t.orderNo||'-'} (${t.id})? Tindakan ini tidak dapat dibatalkan.`))return;data.transactions=data.transactions.filter(x=>x.id!==id);await persist();renderReports();toast('Transaksi berhasil dihapus.');}
 function viewTransaction(id){let t=data.transactions.find(x=>x.id===id);if(!t)return;showReceipt(t);document.getElementById('paymentContent').innerHTML=`<h3>Detail Transaksi</h3><p>${t.id}</p><p>Total: <b>${rupiah(t.total)}</b></p><div class="actions"><button class="btn" onclick="printReceipt()">Cetak Struk</button><button class="btn ghost" onclick="closePayment()">Tutup</button></div>`;document.getElementById('paymentModal').classList.add('show')}
-function exportCSV(){
-  let ts=filteredTransactions();
-  let rows=[['No Transaksi','Tanggal','Pelanggan','Metode','Produk','Qty','Harga','Subtotal Item','Total Transaksi']];
-  ts.forEach(t=>t.items.forEach(x=>rows.push([t.id,new Date(t.date).toLocaleString('id-ID'),t.customer,t.method,x.name,x.qty,x.price,x.qty*x.price,t.total])));
-  let csv='\ufeff'+rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(';')).join('\r\n');
-  let fileName='laporan-martabak-banyuanyar94-'+today()+'.csv';
-  if(window.AndroidPrinter && typeof AndroidPrinter.exportCsv==='function'){
-    toast('Sedang mengekspor CSV...');
-    AndroidPrinter.exportCsv(csv,fileName);
-  } else {
-    try { download(csv,fileName,'text/csv;charset=utf-8'); toast('Ekspor CSV dimulai. Periksa folder Unduhan.'); }
-    catch(e) { toast('Ekspor CSV gagal: '+(e.message||e)); }
-  }
-}
-function onNativeCsvExportResult(success,fileName,detail){
-  if(success) toast('Ekspor berhasil: '+fileName+' tersimpan di '+detail);
-  else toast('Ekspor CSV gagal: '+detail);
-}
+function exportCSV(){let ts=filteredTransactions();let rows=[['No Pesanan','No Transaksi','Tanggal','Pelanggan','Metode','Produk','Qty','Harga','Subtotal Item','Total Transaksi']];ts.forEach(t=>t.items.forEach(x=>rows.push([t.orderNo||'',t.id,new Date(t.date).toLocaleString('id-ID'),t.customer,t.method,x.name,x.qty,x.price,x.qty*x.price,t.total])));let csv=rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(';')).join('\r\n');download('\ufeff'+csv,'laporan-martabak-banyuanyar94-'+today()+'.csv','text/csv;charset=utf-8');}
 function download(content,name,type){let blob=new Blob([content],{type}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();URL.revokeObjectURL(a.href)}
 function backupData(){download(JSON.stringify(data,null,2),'backup-martabak-banyuanyar94-'+today()+'.json','application/json')}
-async function restoreData(e){const input=e.target;const f=input.files&&input.files[0];if(!f){toast('Tidak ada file backup yang dipilih.');input.value='';return}toast('Membaca file backup...');try{const raw=await f.text();const d=JSON.parse(raw);if(!d||!Array.isArray(d.products)||!Array.isArray(d.transactions)||!d.settings)throw new Error('Struktur JSON tidak sesuai format backup MBB94.');if(!confirm('Pulihkan backup dari '+f.name+'? Data aplikasi saat ini akan diganti.')){toast('Pemulihan dibatalkan.');return}const previous=data;data={products:d.products,transactions:d.transactions,settings:d.settings};try{await persist();applySettings();renderProducts();renderCart();renderProductTable();renderReports();toast('Backup berhasil dipulihkan: '+d.transactions.length+' transaksi dan '+d.products.length+' produk.')}catch(saveErr){data=previous;throw new Error('Gagal menyimpan data hasil pemulihan: '+(saveErr.message||saveErr))}}catch(err){toast('Pemulihan gagal: '+(err.message||'File tidak valid.'))}finally{input.value=''}}
+function restoreData(e){let f=e.target.files[0];if(!f)return;let r=new FileReader();r.onload=()=>{try{let d=JSON.parse(r.result);if(!d.products||!d.transactions)throw Error();if(confirm('Pulihkan backup? Data saat ini akan diganti.')){data=d;migrateOrderNumbers();persist();applySettings();renderProducts();renderProductTable();renderReports();toast('Backup berhasil dipulihkan.')}}catch(err){toast('File backup tidak valid.')}};r.readAsText(f);e.target.value=''}
 function nativeConnectPrinter(){
   if(window.AndroidPrinter && typeof AndroidPrinter.connectPrinter==='function'){
     document.getElementById('printerStatus').textContent='Status printer: memilih perangkat...';
