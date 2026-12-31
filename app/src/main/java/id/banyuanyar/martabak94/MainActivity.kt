@@ -201,15 +201,7 @@ class MainActivity : Activity() {
                             else line.chunked(32)
                         }
                         val safeText = lines.joinToString("\n") { line ->
-                            // Thermal printer uses basic ASCII; replace unsupported decorative glyphs
-                            // with a space rather than printing a confusing question mark.
-                            line.map { ch ->
-                                when {
-                                    ch.code in 32..126 -> ch
-                                    ch == '\t' -> ' '
-                                    else -> ' '
-                                }
-                            }.joinToString("").trimEnd()
+                            line.map { ch -> if (ch.code in 32..126 || ch == '\n') ch else '?' }.joinToString("")
                         }
                         out.write(safeText.toByteArray(Charsets.US_ASCII))
                         out.write(byteArrayOf(0x0A, 0x0A, 0x0A))
