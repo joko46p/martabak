@@ -58,6 +58,28 @@ body{background:#f5f6f8;color:var(--ink);font-size:14px}
 @media(max-width:850px){.top{padding:12px 14px}.tabs{padding:9px 12px;gap:7px}.layout{grid-template-columns:1fr;padding:10px;gap:10px}.cart{position:static}.products{grid-template-columns:repeat(2,minmax(0,1fr))}.product{min-height:205px}}
 @media(min-width:851px) and (max-width:1100px){.layout{grid-template-columns:minmax(0,1fr) 320px;padding:12px;gap:10px}.products{grid-template-columns:repeat(3,minmax(0,1fr))}}
 
+
+
+/* MBB94 modern daily sales dashboard */
+.report-periods{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 14px}
+.period-btn{border:1px solid var(--line);background:var(--surface);color:var(--text);padding:9px 14px;border-radius:999px;font-weight:700;font-size:13px}
+.period-btn.active{background:var(--brand);color:#fff;border-color:var(--brand)}
+.report-kpis{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:10px 0 18px}
+.report-kpis .stat{border-radius:14px;min-height:100px;padding:16px;background:var(--panel);border:1px solid var(--line);box-shadow:0 3px 12px rgba(0,0,0,.035)}
+.report-kpis .stat strong{font-size:clamp(18px,2.2vw,27px);margin-top:7px;display:block;overflow-wrap:anywhere}
+.stat-hint{font-size:11px;color:var(--muted);display:block;margin-top:5px}
+.report-chart-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:16px 0}
+.report-chart-card{border-radius:16px;padding:16px;min-width:0}
+.chart-mark{font-size:11px;font-weight:800;padding:5px 9px;border-radius:999px;background:var(--surface-secondary);white-space:nowrap}
+.daily-chart{min-height:180px;display:flex;flex-direction:column;gap:12px;padding:12px 2px 4px}
+.daily-bar-row{display:grid;grid-template-columns:58px minmax(50px,1fr) minmax(60px,auto);align-items:center;gap:9px;font-size:12px}
+.daily-bar-track{height:13px;background:var(--surface-secondary);border-radius:99px;overflow:hidden}
+.daily-bar-fill{height:100%;border-radius:99px;background:linear-gradient(90deg,var(--brand),#f3a44c);min-width:3px;transition:width .25s ease}
+#dailyRevenueChart .daily-bar-fill{background:linear-gradient(90deg,#16885b,#59c58c)}
+.daily-bar-value{text-align:right;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+@media(max-width:850px){.report-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.report-chart-grid{grid-template-columns:1fr}}
+@media(max-width:420px){.report-kpis .stat{padding:12px}.daily-bar-row{grid-template-columns:48px minmax(35px,1fr) minmax(56px,auto);gap:6px;font-size:11px}.daily-bar-value{font-size:10px}}
+
 </style>
 </head>
 <body>
@@ -102,21 +124,35 @@ body{background:#f5f6f8;color:var(--ink);font-size:14px}
 </main>
 
 <section id="laporan" class="hidden" style="padding:18px">
- <div class="section-head"><div><h2>Laporan Penjualan</h2><small class="muted">Ringkasan berdasarkan transaksi tersimpan</small></div><div class="actions"><button class="btn secondary" onclick="exportCSV()">⬇ Ekspor CSV</button></div></div>
- <div class="grid2" style="max-width:420px;margin-bottom:14px">
-  <div class="field"><label>Dari tanggal</label><input type="date" id="dateFrom" onchange="renderReports()"></div>
-  <div class="field"><label>Sampai tanggal</label><input type="date" id="dateTo" onchange="renderReports()"></div>
+ <div class="section-head">
+  <div><h2>Dashboard Penjualan</h2><small class="muted">Ringkasan pesanan dan pendapatan berdasarkan transaksi tersimpan</small></div>
+  <div class="actions"><button class="btn secondary" onclick="exportCSV()">⬇ Ekspor CSV</button></div>
  </div>
- <div class="stats">
-  <div class="stat"><small>Omzet</small><strong id="rRevenue">Rp0</strong></div>
-  <div class="stat"><small>Transaksi</small><strong id="rCount">0</strong></div>
-  <div class="stat"><small>Produk terjual</small><strong id="rQty">0</strong></div>
-  <div class="stat"><small>Estimasi laba kotor*</small><strong id="rProfit">Rp0</strong></div>
+ <div class="report-periods">
+  <button class="period-btn active" id="periodToday" onclick="setReportPeriod('today')">Hari ini</button>
+  <button class="period-btn" id="period7" onclick="setReportPeriod('7days')">7 hari</button>
+  <button class="period-btn" id="periodMonth" onclick="setReportPeriod('month')">Bulan ini</button>
+  <button class="period-btn" id="periodCustom" onclick="setReportPeriod('custom')">Pilih tanggal</button>
  </div>
- <p class="muted" style="font-size:12px;margin:0 0 12px">*Estimasi laba hanya ditampilkan jika modal per porsi telah diisi pada semua produk yang terjual.</p>
- <div class="grid2 daily-charts" style="margin:14px 0">
-  <div class="panel"><div class="section-head"><h2>Jumlah Pesanan Harian</h2></div><div id="dailyOrdersChart" class="daily-chart"></div></div>
-  <div class="panel"><div class="section-head"><h2>Pendapatan Harian</h2></div><div id="dailyRevenueChart" class="daily-chart"></div></div>
+ <div class="grid2 report-date-range" style="max-width:520px;margin-bottom:14px">
+  <div class="field"><label>Dari tanggal</label><input type="date" id="dateFrom" onchange="setReportPeriod('custom')"></div>
+  <div class="field"><label>Sampai tanggal</label><input type="date" id="dateTo" onchange="setReportPeriod('custom')"></div>
+ </div>
+ <div class="stats report-kpis">
+  <div class="stat"><small>Jumlah pesanan</small><strong id="rCount">0</strong><span class="stat-hint">Transaksi berhasil</span></div>
+  <div class="stat"><small>Total pendapatan</small><strong id="rRevenue">Rp0</strong><span class="stat-hint">Akumulasi penjualan</span></div>
+  <div class="stat"><small>Produk terjual</small><strong id="rQty">0</strong><span class="stat-hint">Total item</span></div>
+  <div class="stat"><small>Estimasi laba kotor</small><strong id="rProfit">Rp0</strong><span class="stat-hint">Jika modal produk tersedia</span></div>
+ </div>
+ <div class="report-chart-grid">
+  <div class="panel report-chart-card">
+   <div class="section-head"><div><h2>Jumlah Pesanan Harian</h2><small class="muted">Jumlah transaksi per hari</small></div><span class="chart-mark">PESANAN</span></div>
+   <div id="dailyOrdersChart" class="daily-chart"></div>
+  </div>
+  <div class="panel report-chart-card">
+   <div class="section-head"><div><h2>Pendapatan Harian</h2><small class="muted">Total omzet per hari</small></div><span class="chart-mark">RUPIAH</span></div>
+   <div id="dailyRevenueChart" class="daily-chart"></div>
+  </div>
  </div>
  <div class="panel"><div class="section-head"><h2>Riwayat Transaksi</h2></div><div class="table-wrap"><table><thead><tr><th>No. Pesanan</th><th>No. Transaksi</th><th>Waktu</th><th>Pelanggan</th><th>Metode</th><th>Total</th><th>Aksi</th></tr></thead><tbody id="transactionRows"></tbody></table></div></div>
  <div class="panel" style="margin-top:14px"><div class="section-head"><h2>Produk Terlaris</h2></div><div class="table-wrap"><table><thead><tr><th>Produk</th><th>Jumlah</th><th>Omzet</th></tr></thead><tbody id="bestRows"></tbody></table></div></div>
@@ -215,7 +251,7 @@ function refreshPrinterStatus(){
   setPrinterConnectionStatus(printerConnectedState);
 }
 
-function init(){document.getElementById('paymentMethod').addEventListener('change',updateQRISPreview);document.getElementById('todayLabel').textContent=new Date().toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'});document.getElementById('dateFrom').value=today().slice(0,8)+'01';document.getElementById('dateTo').value=today();document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));applySettings();renderProducts();renderCart();renderReports();renderProductTable()}
+function init(){document.getElementById('paymentMethod').addEventListener('change',updateQRISPreview);document.getElementById('todayLabel').textContent=new Date().toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'});setReportPeriod('month');document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));applySettings();renderProducts();renderCart();renderReports();renderProductTable()}
 function showTab(tab){document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));['kasir','laporan','produk','pengaturan'].forEach(id=>document.getElementById(id).classList.toggle('hidden',id!==tab));if(tab==='laporan')renderReports();if(tab==='produk')renderProductTable()}
 function renderProducts(){let cats=['Semua',...new Set(data.products.map(p=>p.category))];document.getElementById('categoryChips').innerHTML=cats.map(c=>`<button class="chip ${activeCategory===c?'active':''}" onclick="activeCategory='${esc(c)}';renderProducts()">${esc(c)}</button>`).join('');let q=document.getElementById('searchProduct').value.toLowerCase();let ps=data.products.filter(p=>(activeCategory==='Semua'||p.category===activeCategory)&&p.name.toLowerCase().includes(q));document.getElementById('productGrid').innerHTML=ps.length?ps.map(p=>`<div class="product">${p.photo?`<img class="product-photo" src="${p.photo}" alt="${esc(p.name)}">`:`<div class="prod-icon">${p.icon||'🍽️'}</div>`}<h3>${esc(p.name)}</h3><small class="muted">${esc(p.category)}</small><div class="price">${rupiah(p.price)}</div><button class="btn small" onclick="addCart(${p.id})">＋ Tambah</button></div>`).join(''):'<div class="empty">Produk tidak ditemukan.</div>'}
 function addCart(id){let p=data.products.find(x=>x.id===id);if(!p)return;let x=cart.find(x=>x.id===id);if(x)x.qty++;else cart.push({...p,qty:1});renderCart()}
@@ -296,15 +332,30 @@ function clearProductPhoto(){pendingProductPhoto=null;removeProductPhoto=true;do
 function saveProduct(){let id=Number(document.getElementById('editId').value),name=document.getElementById('pName').value.trim(),price=Number(document.getElementById('pPrice').value),cost=Number(document.getElementById('pCost').value);if(!name||price<=0||cost<0)return toast('Lengkapi nama, harga, dan modal produk.');let old=id?data.products.find(x=>x.id===id):null;let photo=removeProductPhoto?null:(pendingProductPhoto||old?.photo||null);let p={id:id||Date.now(),name,category:document.getElementById('pCategory').value,icon:document.getElementById('pIcon').value,price,cost,photo};if(id)data.products=data.products.map(x=>x.id===id?p:x);else data.products.push(p);persist();closeProduct();renderProducts();renderProductTable();toast('Produk disimpan.')}
 function deleteProduct(id){if(!confirm('Hapus produk ini?'))return;data.products=data.products.filter(p=>p.id!==id);persist();renderProducts();renderProductTable()}
 function filteredTransactions(){let a=document.getElementById('dateFrom').value,b=document.getElementById('dateTo').value;return data.transactions.filter(t=>{let d=t.date.slice(0,10);return(!a||d>=a)&&(!b||d<=b)})}
+function setReportPeriod(period){
+  const now=new Date(),end=localDateKey(now);
+  let from=end,to=end;
+  if(period==='7days'){const d=new Date(now);d.setDate(d.getDate()-6);from=localDateKey(d)}
+  else if(period==='month'){from=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-01`}
+  else if(period==='custom'){from=document.getElementById('dateFrom').value||end;to=document.getElementById('dateTo').value||end}
+  document.getElementById('dateFrom').value=from;
+  document.getElementById('dateTo').value=to;
+  const active={today:'periodToday','7days':'period7',month:'periodMonth',custom:'periodCustom'}[period];
+  ['periodToday','period7','periodMonth','periodCustom'].forEach(id=>document.getElementById(id)?.classList.toggle('active',id===active));
+  renderReports();
+}
 function renderDailyCharts(ts){
   const groups={};
-  ts.forEach(t=>{const key=localDateKey(t.date);if(!groups[key])groups[key]={count:0,revenue:0};groups[key].count++;groups[key].revenue+=Number(t.total)||0});
-  const days=Object.entries(groups).sort((a,b)=>a[0].localeCompare(b[0]));
+  ts.forEach(t=>{const day=localDateKey(t.date);if(!groups[day])groups[day]={count:0,revenue:0};groups[day].count++;groups[day].revenue+=Number(t.total)||0});
+  const from=document.getElementById('dateFrom')?.value||today(),to=document.getElementById('dateTo')?.value||today();
+  const dates=[];let cursor=new Date(from+'T00:00:00'),last=new Date(to+'T00:00:00');
+  if(!Number.isNaN(cursor.getTime())&&!Number.isNaN(last.getTime()))while(cursor<=last&&dates.length<62){dates.push(localDateKey(cursor));cursor.setDate(cursor.getDate()+1)}
+  const days=dates.map(day=>[day,groups[day]||{count:0,revenue:0}]);
   const render=(id,key,format)=>{
     const el=document.getElementById(id);if(!el)return;
-    if(!days.length){el.innerHTML='<div class="empty">Belum ada data pada rentang tanggal ini.</div>';return}
+    if(!days.length){el.innerHTML='<div class="empty">Rentang tanggal tidak valid.</div>';return}
     const max=Math.max(1,...days.map(x=>x[1][key]));
-    el.innerHTML=days.map(([day,v])=>`<div class="daily-bar-row"><span>${new Date(day+'T00:00:00').toLocaleDateString('id-ID',{day:'2-digit',month:'short'})}</span><div class="daily-bar-track"><div class="daily-bar-fill" style="width:${Math.max(2,v[key]/max*100)}%"></div></div><span class="daily-bar-value">${format(v[key])}</span></div>`).join('');
+    el.innerHTML=days.map(([day,v])=>`<div class="daily-bar-row"><span>${new Date(day+'T00:00:00').toLocaleDateString('id-ID',{day:'2-digit',month:'short'})}</span><div class="daily-bar-track"><div class="daily-bar-fill" style="width:${v[key]===0?0:Math.max(2,v[key]/max*100)}%"></div></div><span class="daily-bar-value">${format(v[key])}</span></div>`).join('');
   };
   render('dailyOrdersChart','count',v=>`${v} pesanan`);
   render('dailyRevenueChart','revenue',v=>rupiah(v));
