@@ -14,6 +14,9 @@ import android.os.Build
 import android.os.Bundle
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
+import android.webkit.ValueCallback
+import android.content.Intent
+import android.net.Uri
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
@@ -23,6 +26,8 @@ import java.util.UUID
 
 class MainActivity : Activity() {
     private lateinit var web: WebView
+    private var pendingFileChooser: ValueCallback<Array<Uri>>? = null
+    private val backupPickerRequestCode = 4102
     private val adapter: BluetoothAdapter? get() = BluetoothAdapter.getDefaultAdapter()
     private var socket: BluetoothSocket? = null
     private var output: OutputStream? = null
@@ -33,12 +38,47 @@ class MainActivity : Activity() {
         web = WebView(this)
         web.settings.javaScriptEnabled = true
         web.settings.domStorageEnabled = true
-        web.webChromeClient = WebChromeClient()
+        web.webChromeClient = object : WebChromeClient() {
+            override fun onShowFileChooser(
+                webView: WebView?,
+                filePathCallback: ValueCallback<Array<Uri>>?,
+                fileChooserParams: FileChooserParams?
+            ): Boolean {
+                pendingFileChooser?.onReceiveValue(null)
+                pendingFileChooser = filePathCallback
+                return try {
+                    val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = "application/json"
+                        putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/json", "text/json", "text/plain", "*/*"))
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    startActivityForResult(intent, backupPickerRequestCode)
+                    true
+                } catch (e: Exception) {
+                    pendingFileChooser?.onReceiveValue(null)
+                    pendingFileChooser = null
+                    Toast.makeText(this@MainActivity, "Tidak dapat membuka pemilih file: ${e.message}", Toast.LENGTH_LONG).show()
+                    false
+                }
+            }
+        }
         web.webViewClient = WebViewClient()
         web.addJavascriptInterface(PrinterBridge(), "AndroidPrinter")
         setContentView(web)
         web.loadUrl("file:///android_asset/index.html")
         requestBtPermission()
+    }
+
+    @Deprecated("Kept for WebView file chooser compatibility")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == backupPickerRequestCode) {
+            val callback = pendingFileChooser
+            pendingFileChooser = null
+            val result = if (resultCode == RESULT_OK && data?.data != null) arrayOf(data.data!!) else null
+            callback?.onReceiveValue(result)
+        }
     }
 
     private fun hasBluetoothPermissions(): Boolean {
